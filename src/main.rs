@@ -3,27 +3,53 @@ use std::{
     net::{TcpListener, TcpStream},
 };
 
-use anyhow::{Error, Result};
+use anyhow::Result;
+use bytes::BytesMut;
+
+use crate::{
+    api_versions_response::ApiVersionsResponse,
+    protocol::{Decode, Encode},
+    request::Request,
+    response::{Response, ResponseBody, ResponseHeader},
+};
+
+pub mod api_versions_request;
+pub mod api_versions_response;
+pub mod protocol;
+pub mod request;
+pub mod response;
 
 fn handle_connection(mut stream: TcpStream) -> Result<()> {
-    let mut buf = [0u8; 1024];
-    let read_size = stream.read(&mut buf)?;
-    let message_size = u32::from_be_bytes([buf[0], buf[1], buf[2], buf[3]]) as usize;
-    if read_size != message_size + 4 {
-        let error_message = format!(
-            "Bytes read from stream: {}, expected message size: {}",
-            read_size, message_size
-        );
-        return Err(Error::msg(error_message));
-    }
-    let _request_api_key = u16::from_be_bytes([buf[4], buf[5]]) as u32;
-    let request_api_version = u16::from_be_bytes([buf[6], buf[7]]) as u32;
-    let correlation_id = u32::from_be_bytes([buf[8], buf[9], buf[10], buf[11]]);
-    stream.write_all(&0i32.to_be_bytes())?;
-    stream.write_all(&correlation_id.to_be_bytes())?;
-    if request_api_version > 4 {
-        stream.write_all(&35u16.to_be_bytes())?;
-    }
+    let mut size_buf = [0u8; 4];
+    stream.read_exact(&mut size_buf)?;
+    let message_size = u32::from_be_bytes(size_buf) as usize;
+    let mut buf = vec![0u8; message_size];
+    stream.read_exact(&mut buf)?;
+    let mut slice = &buf[..];
+    let request = Request::decode(&mut slice)?;
+
+    let response_header = ResponseHeader {
+        correlation_id: request.header.correlation_id,
+    };
+    let response_body = if request.header.request_api_version > 4 {
+        ApiVersionsResponse::from_error(35)
+    } else {
+        ApiVersionsResponse::from_error(0)
+    };
+
+    let response = Response {
+        header: response_header,
+        body: ResponseBody::ApiVersions(response_body),
+    };
+
+    let mut buf = BytesMut::new();
+    response.encode(&mut buf);
+
+    let payload_len = (buf.len() - 4) as u32;
+    buf[..4].copy_from_slice(&payload_len.to_be_bytes());
+
+    stream.write_all(&buf)?;
+
     Ok(())
 }
 
