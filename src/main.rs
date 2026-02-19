@@ -1,5 +1,5 @@
 use std::{
-    io::{Read, Write},
+    io::{self, Read, Write},
     net::{TcpListener, TcpStream},
 };
 
@@ -19,9 +19,17 @@ pub mod protocol;
 pub mod request;
 pub mod response;
 
-fn handle_connection(mut stream: TcpStream) -> Result<()> {
+fn handle_request(stream: &mut TcpStream) -> Result<bool> {
     let mut size_buf = [0u8; 4];
-    stream.read_exact(&mut size_buf)?;
+    match stream.read_exact(&mut size_buf) {
+        Ok(()) => (),
+        Err(err) if err.kind() == io::ErrorKind::UnexpectedEof => {
+            return Ok(true);
+        }
+        Err(err) => {
+            return Err(err.into());
+        }
+    }
     let message_size = u32::from_be_bytes(size_buf) as usize;
     let mut buf = vec![0u8; message_size];
     stream.read_exact(&mut buf)?;
@@ -50,6 +58,14 @@ fn handle_connection(mut stream: TcpStream) -> Result<()> {
 
     stream.write_all(&buf)?;
 
+    Ok(false)
+}
+
+fn handle_connection(mut stream: TcpStream) -> Result<()> {
+    let mut close_connection = false;
+    while !close_connection {
+        close_connection = handle_request(&mut stream)?;
+    }
     Ok(())
 }
 
