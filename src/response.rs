@@ -1,11 +1,16 @@
-use crate::{api_versions_response::ApiVersionsResponse, protocol::Encode};
+use crate::{
+    api_versions_response::ApiVersionsResponse,
+    describe_topic_partitions_response::DescribeTopicPartitionsResponse, protocol::Encode,
+};
 
 pub struct ResponseHeader {
     pub correlation_id: u32,
+    pub tag_buffer: u8,
 }
 
 pub enum ResponseBody {
     ApiVersions(ApiVersionsResponse),
+    DescribeTopicPartitions(DescribeTopicPartitionsResponse),
 }
 
 pub struct Response {
@@ -15,10 +20,16 @@ pub struct Response {
 
 impl Encode for Response {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
-        buf.put_u32(0);
-        buf.put_u32(self.header.correlation_id);
+        0u32.encode(buf);
+        self.header.correlation_id.encode(buf);
+        if self.header.tag_buffer == 0 {
+            self.header.tag_buffer.encode(buf);
+        }
         match &self.body {
             ResponseBody::ApiVersions(body) => {
+                body.encode(buf);
+            }
+            ResponseBody::DescribeTopicPartitions(body) => {
                 body.encode(buf);
             }
         }

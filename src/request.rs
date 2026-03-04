@@ -1,15 +1,22 @@
 use anyhow::Result;
 
-use crate::{api_versions_request::ApiVersionsRequest, protocol::Decode};
+use crate::{
+    api_versions_request::ApiVersionsRequest,
+    describe_topic_partitions_request::DescribeTopicPartitionsRequest, kafka_string::KafkaString,
+    protocol::Decode,
+};
 
 pub struct RequestHeader {
     pub request_api_key: u16,
     pub request_api_version: u16,
     pub correlation_id: u32,
+    pub client_id: KafkaString,
+    pub tag_buffer: u8,
 }
 
 pub enum RequestBody {
     ApiVersions(ApiVersionsRequest),
+    DescribeTopicPartitions(DescribeTopicPartitionsRequest),
 }
 
 pub struct Request {
@@ -19,18 +26,28 @@ pub struct Request {
 
 impl Decode for Request {
     fn decode<B: bytes::Buf>(buf: &mut B) -> Result<Self> {
-        let request_api_key = buf.get_u16();
-        let request_api_version = buf.get_u16();
-        let correlation_id = buf.get_u32();
+        let request_api_key = u16::decode(buf)?;
+        let request_api_version = u16::decode(buf)?;
+        let correlation_id = u32::decode(buf)?;
+        let client_id = KafkaString::decode(buf)?;
+        let tag_buffer = u8::decode(buf)?;
         let request_header = RequestHeader {
             request_api_key,
             request_api_version,
             correlation_id,
+            client_id,
+            tag_buffer,
         };
+
         let request_body = match request_api_key {
-            _ => RequestBody::ApiVersions(ApiVersionsRequest::new()),
+            18 => RequestBody::ApiVersions(ApiVersionsRequest::decode(buf)?),
+            75 => {
+                RequestBody::DescribeTopicPartitions(DescribeTopicPartitionsRequest::decode(buf)?)
+            }
+            _ => panic!("Unsupported API"),
         };
-        Ok(Request {
+
+        Ok(Self {
             header: request_header,
             body: request_body,
         })

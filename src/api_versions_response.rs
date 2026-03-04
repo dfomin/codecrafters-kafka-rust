@@ -22,6 +22,7 @@ impl ApiVersionsResponse {
             max_version: 4,
             tag_buffer: 0,
         };
+
         let describe_topic_partitions = ApiKeys {
             api_key: 75,
             min_version: 0,

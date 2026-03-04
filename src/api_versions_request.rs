@@ -1,7 +1,9 @@
+use crate::protocol::Decode;
+
 pub struct ApiVersionsRequest {}
 
-impl ApiVersionsRequest {
-    pub fn new() -> Self {
-        Self {}
+impl Decode for ApiVersionsRequest {
+    fn decode<B: bytes::Buf>(_buf: &mut B) -> anyhow::Result<Self> {
+        Ok(Self {})
     }
 }
