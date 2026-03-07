@@ -1,7 +1,7 @@
-use std::io::ErrorKind;
+use std::{fs, io::ErrorKind};
 
 use anyhow::Result;
-use bytes::BytesMut;
+use bytes::{Buf, Bytes, BytesMut};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -9,10 +9,15 @@ use tokio::{
 
 use crate::{
     api_versions_response::ApiVersionsResponse,
+    compact_array::CompactArray,
+    compact_string::CompactString,
     describe_topic_partitions_response::DescribeTopicPartitionsResponse,
+    partition::Partition,
     protocol::{Decode, Encode},
     request::Request,
     response::{Response, ResponseBody, ResponseHeader},
+    topic::Topic,
+    varint::Varint,
 };
 
 pub mod api_versions_request;
@@ -22,10 +27,13 @@ pub mod compact_string;
 pub mod describe_topic_partitions_request;
 pub mod describe_topic_partitions_response;
 pub mod kafka_string;
+pub mod metadata_record_value;
+pub mod partition;
 pub mod protocol;
 pub mod request;
 pub mod response;
 pub mod topic;
+pub mod varint;
 
 async fn handle_request(stream: &mut TcpStream) -> Result<bool> {
     let mut size_buf = [0u8; 4];
@@ -60,7 +68,13 @@ async fn handle_request(stream: &mut TcpStream) -> Result<bool> {
             ResponseBody::ApiVersions(body)
         }
         request::RequestBody::DescribeTopicPartitions(body) => {
-            let body = DescribeTopicPartitionsResponse::from(body.topics);
+            let topics = body
+                .topics
+                .data
+                .into_iter()
+                .map(|name| Topic::from_name(name))
+                .collect::<Vec<_>>();
+            let body = DescribeTopicPartitionsResponse::from(CompactArray { data: topics });
             ResponseBody::DescribeTopicPartitions(body)
         }
     };
@@ -89,9 +103,39 @@ async fn handle_connection(mut stream: TcpStream) -> Result<()> {
     Ok(())
 }
 
+fn read_metadata(path: &str) -> Result<Vec<Topic>> {
+    let data = fs::read(path)?;
+    let mut buf = Bytes::from(data);
+    _ = buf.get_u64();
+    let first_batch_length = buf.get_u32() as usize;
+    buf.advance(first_batch_length - 12);
+
+    let mut topics = Vec::new();
+    while buf.remaining() > 0 {
+        buf.advance(8 + 4 + 4 + 1 + 4 + 2 + 4 + 8 + 8 + 8 + 2 + 4);
+        Varint::decode(&mut buf)?;
+        u8::decode(&mut buf)?;
+        Varint::decode(&mut buf)?;
+        Varint::decode(&mut buf)?;
+        CompactString::decode(&mut buf)?;
+        let values_length = Varint::decode(&mut buf)?;
+        let mut topic = Topic::decode(&mut buf)?;
+        Varint::decode(&mut buf)?;
+        for _ in 1..values_length.value as usize {
+            let partition = Partition::decode(&mut buf)?;
+            topic.add_partition(partition);
+        }
+        topics.push(topic);
+    }
+    Ok(topics)
+}
+
 #[tokio::main]
 async fn main() -> Result<()> {
     let listener = TcpListener::bind("127.0.0.1:9092").await?;
+
+    // let metadata =
+    // read_metadata("/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log");
 
     loop {
         let (stream, _) = listener.accept().await?;

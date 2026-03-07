@@ -1,7 +1,7 @@
 use crate::protocol::{Decode, Encode};
 
 pub struct CompactArray<T> {
-    data: Vec<T>,
+    pub data: Vec<T>,
 }
 
 impl<T: Encode> Encode for CompactArray<T> {

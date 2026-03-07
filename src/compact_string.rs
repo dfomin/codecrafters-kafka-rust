@@ -1,7 +1,7 @@
 use crate::protocol::{Decode, Encode};
 
 pub struct CompactString {
-    data: String,
+    pub data: String,
 }
 
 impl Encode for CompactString {

@@ -1,0 +1,65 @@
+use crate::{
+    compact_array::CompactArray,
+    protocol::{Decode, Encode},
+    varint::Varint,
+};
+
+pub struct Partition {
+    error_code: u16,
+    partition_index: u32,
+    leader_id: u32,
+    leader_epoch: u32,
+    replica_nodes: CompactArray<u8>,
+    isr_nodes: CompactArray<u8>,
+    eligible_leader_replicas: CompactArray<u8>,
+    last_known_elr: CompactArray<u8>,
+    offline_replicas: CompactArray<u8>,
+    tag_buffer: u8,
+}
+
+impl Encode for Partition {
+    fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
+        self.error_code.encode(buf);
+        self.partition_index.encode(buf);
+        self.leader_id.encode(buf);
+        self.leader_epoch.encode(buf);
+        self.replica_nodes.encode(buf);
+        self.isr_nodes.encode(buf);
+        self.eligible_leader_replicas.encode(buf);
+        self.last_known_elr.encode(buf);
+        self.offline_replicas.encode(buf);
+        self.tag_buffer.encode(buf);
+    }
+}
+
+impl Decode for Partition {
+    fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
+        u8::decode(buf)?;
+        u8::decode(buf)?;
+        u8::decode(buf)?;
+        let partition_index = u32::decode(buf)?;
+        let topic_id = u128::decode(buf)?;
+        CompactArray::<u32>::decode(buf)?;
+        CompactArray::<u32>::decode(buf)?;
+        Varint::decode(buf)?;
+        Varint::decode(buf)?;
+        let leader_id = u32::decode(buf)?;
+        let leader_epoch = u32::decode(buf)?;
+        u32::decode(buf)?;
+        CompactArray::<u128>::decode(buf)?;
+        Varint::decode(buf)?;
+
+        Ok(Self {
+            error_code: 0,
+            partition_index,
+            leader_id,
+            leader_epoch,
+            replica_nodes: CompactArray { data: Vec::new() },
+            isr_nodes: CompactArray { data: Vec::new() },
+            eligible_leader_replicas: CompactArray { data: Vec::new() },
+            last_known_elr: CompactArray { data: Vec::new() },
+            offline_replicas: CompactArray { data: Vec::new() },
+            tag_buffer: 0,
+        })
+    }
+}

@@ -1,7 +1,9 @@
-use crate::{compact_array::CompactArray, protocol::Decode, topic::Topic};
+use crate::{
+    compact_array::CompactArray, compact_string::CompactString, protocol::Decode, topic::Topic,
+};
 
 pub struct DescribeTopicPartitionsRequest {
-    pub topics: CompactArray<Topic>,
+    pub topics: CompactArray<CompactString>,
     pub response_partition_limit: u32,
     pub cursor: i8,
     pub tag_buffer: u8,
