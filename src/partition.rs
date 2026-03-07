@@ -4,6 +4,7 @@ use crate::{
     varint::Varint,
 };
 
+#[derive(Clone)]
 pub struct Partition {
     error_code: u16,
     partition_index: u32,

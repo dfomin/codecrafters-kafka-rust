@@ -6,14 +6,15 @@ use crate::{
     varint::Varint,
 };
 
+#[derive(Clone)]
 pub struct Topic {
-    error_code: u16,
-    topic_name: CompactString,
-    topic_id: u128,
-    is_internal: u8,
-    partitions: CompactArray<Partition>,
-    topic_authorized_operations: u32,
-    tag_buffer: u8,
+    pub error_code: u16,
+    pub topic_name: CompactString,
+    pub topic_id: u128,
+    pub is_internal: u8,
+    pub partitions: CompactArray<Partition>,
+    pub topic_authorized_operations: u32,
+    pub tag_buffer: u8,
 }
 
 impl Topic {
@@ -27,14 +28,6 @@ impl Topic {
             topic_authorized_operations: 0,
             tag_buffer: 0,
         }
-    }
-
-    pub fn set_topic_id(&mut self, uuid: u128) {
-        self.topic_id = uuid;
-    }
-
-    pub fn add_partition(&mut self, partition: Partition) {
-        self.partitions.data.push(partition);
     }
 }
 
@@ -56,11 +49,11 @@ impl Decode for Topic {
         u8::decode(buf)?;
         u8::decode(buf)?;
         let name = CompactString::decode(buf)?;
-        println!("{}", name.data);
         let topic_id = u128::decode(buf)?;
         Varint::decode(buf)?;
         let mut topic = Self::from_name(name);
-        topic.set_topic_id(topic_id);
+        topic.error_code = 0;
+        topic.topic_id = topic_id;
         Ok(topic)
     }
 }

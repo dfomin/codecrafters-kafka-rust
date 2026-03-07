@@ -1,4 +1,4 @@
-use std::{fs, io::ErrorKind};
+use std::{collections::HashMap, fs, io::ErrorKind, sync::Arc};
 
 use anyhow::Result;
 use bytes::{Buf, Bytes, BytesMut};
@@ -35,7 +35,10 @@ pub mod response;
 pub mod topic;
 pub mod varint;
 
-async fn handle_request(stream: &mut TcpStream) -> Result<bool> {
+async fn handle_request(
+    stream: &mut TcpStream,
+    topics: Arc<HashMap<String, Topic>>,
+) -> Result<bool> {
     let mut size_buf = [0u8; 4];
     match stream.read_exact(&mut size_buf).await {
         Ok(_) => (),
@@ -68,13 +71,20 @@ async fn handle_request(stream: &mut TcpStream) -> Result<bool> {
             ResponseBody::ApiVersions(body)
         }
         request::RequestBody::DescribeTopicPartitions(body) => {
-            let topics = body
+            let requested_topics = body
                 .topics
                 .data
                 .into_iter()
-                .map(|name| Topic::from_name(name))
+                .map(|name| {
+                    topics
+                        .get(&name.data)
+                        .cloned()
+                        .unwrap_or_else(|| Topic::from_name(name))
+                })
                 .collect::<Vec<_>>();
-            let body = DescribeTopicPartitionsResponse::from(CompactArray { data: topics });
+            let body = DescribeTopicPartitionsResponse::from(CompactArray {
+                data: requested_topics,
+            });
             ResponseBody::DescribeTopicPartitions(body)
         }
     };
@@ -95,37 +105,49 @@ async fn handle_request(stream: &mut TcpStream) -> Result<bool> {
     Ok(false)
 }
 
-async fn handle_connection(mut stream: TcpStream) -> Result<()> {
+async fn handle_connection(
+    mut stream: TcpStream,
+    topics: Arc<HashMap<String, Topic>>,
+) -> Result<()> {
     let mut close_connection = false;
     while !close_connection {
-        close_connection = handle_request(&mut stream).await?;
+        let topics = Arc::clone(&topics);
+        close_connection = handle_request(&mut stream, topics).await?;
     }
     Ok(())
 }
 
-fn read_metadata(path: &str) -> Result<Vec<Topic>> {
+fn read_metadata(path: &str) -> Result<HashMap<String, Topic>> {
     let data = fs::read(path)?;
     let mut buf = Bytes::from(data);
     _ = buf.get_u64();
     let first_batch_length = buf.get_u32() as usize;
-    buf.advance(first_batch_length - 12);
+    buf.advance(first_batch_length);
 
-    let mut topics = Vec::new();
+    let mut topics = HashMap::new();
     while buf.remaining() > 0 {
         buf.advance(8 + 4 + 4 + 1 + 4 + 2 + 4 + 8 + 8 + 8 + 2 + 4);
+        let records_length = u32::decode(&mut buf)? as usize;
         Varint::decode(&mut buf)?;
         u8::decode(&mut buf)?;
         Varint::decode(&mut buf)?;
         Varint::decode(&mut buf)?;
         CompactString::decode(&mut buf)?;
-        let values_length = Varint::decode(&mut buf)?;
+        Varint::decode(&mut buf)?;
         let mut topic = Topic::decode(&mut buf)?;
         Varint::decode(&mut buf)?;
-        for _ in 1..values_length.value as usize {
+        for _ in 1..records_length {
+            Varint::decode(&mut buf)?;
+            u8::decode(&mut buf)?;
+            Varint::decode(&mut buf)?;
+            Varint::decode(&mut buf)?;
+            CompactString::decode(&mut buf)?;
+            Varint::decode(&mut buf)?;
             let partition = Partition::decode(&mut buf)?;
-            topic.add_partition(partition);
+            topic.partitions.data.push(partition);
+            Varint::decode(&mut buf)?;
         }
-        topics.push(topic);
+        topics.insert(topic.topic_name.data.clone(), topic);
     }
     Ok(topics)
 }
@@ -134,13 +156,18 @@ fn read_metadata(path: &str) -> Result<Vec<Topic>> {
 async fn main() -> Result<()> {
     let listener = TcpListener::bind("127.0.0.1:9092").await?;
 
-    // let metadata =
-    // read_metadata("/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log");
+    let metadata =
+        read_metadata("/tmp/kraft-combined-logs/__cluster_metadata-0/00000000000000000000.log")
+            .ok()
+            .unwrap_or_default();
+
+    let topics = Arc::new(metadata);
 
     loop {
         let (stream, _) = listener.accept().await?;
+        let topics = Arc::clone(&topics);
         tokio::spawn(async move {
-            handle_connection(stream)
+            handle_connection(stream, topics)
                 .await
                 .expect("Connection handling should have no errors");
         });

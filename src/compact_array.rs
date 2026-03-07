@@ -1,10 +1,11 @@
 use crate::protocol::{Decode, Encode};
 
-pub struct CompactArray<T> {
+#[derive(Clone)]
+pub struct CompactArray<T: Clone> {
     pub data: Vec<T>,
 }
 
-impl<T: Encode> Encode for CompactArray<T> {
+impl<T: Encode + Clone> Encode for CompactArray<T> {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
         (self.data.len() as u8 + 1).encode(buf);
         for value in &self.data {
@@ -13,7 +14,7 @@ impl<T: Encode> Encode for CompactArray<T> {
     }
 }
 
-impl<T: Decode> Decode for CompactArray<T> {
+impl<T: Decode + Clone> Decode for CompactArray<T> {
     fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
         let size = u8::decode(buf)? as usize - 1;
         let mut data = Vec::new();
