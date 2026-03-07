@@ -15,15 +15,15 @@ impl Encode for CompactString {
 
 impl Decode for CompactString {
     fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
-        let size = u8::decode(buf)? as usize - 1;
-        if size == 0 {
+        let mut size = u8::decode(buf)? as usize;
+        if size < 2 {
             return Ok(Self {
                 data: String::new(),
             });
         }
+        size -= 1;
         let data = buf.copy_to_bytes(size);
-        Ok(Self {
-            data: std::str::from_utf8(&data).unwrap().to_string(),
-        })
+        let string = std::str::from_utf8(&data).unwrap().to_string();
+        Ok(Self { data: string })
     }
 }

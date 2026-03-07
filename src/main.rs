@@ -71,7 +71,7 @@ async fn handle_request(
             ResponseBody::ApiVersions(body)
         }
         request::RequestBody::DescribeTopicPartitions(body) => {
-            let requested_topics = body
+            let mut requested_topics = body
                 .topics
                 .data
                 .into_iter()
@@ -82,6 +82,7 @@ async fn handle_request(
                         .unwrap_or_else(|| Topic::from_name(name))
                 })
                 .collect::<Vec<_>>();
+            requested_topics.sort_unstable_by_key(|x| x.topic_name.data.clone());
             let body = DescribeTopicPartitionsResponse::from(CompactArray {
                 data: requested_topics,
             });
