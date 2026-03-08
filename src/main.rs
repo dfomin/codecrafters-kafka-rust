@@ -12,9 +12,10 @@ use crate::{
     compact_array::CompactArray,
     compact_string::CompactString,
     describe_topic_partitions_response::DescribeTopicPartitionsResponse,
+    fetch_response::FetchResponse,
     partition::Partition,
     protocol::{Decode, Encode},
-    request::Request,
+    request::{Request, RequestBody},
     response::{Response, ResponseBody, ResponseHeader},
     topic::Topic,
     varint::Varint,
@@ -26,6 +27,8 @@ pub mod compact_array;
 pub mod compact_string;
 pub mod describe_topic_partitions_request;
 pub mod describe_topic_partitions_response;
+pub mod fetch_request;
+pub mod fetch_response;
 pub mod kafka_string;
 pub mod metadata_record_value;
 pub mod partition;
@@ -61,7 +64,7 @@ async fn handle_request(
     };
 
     let response_body = match request.body {
-        request::RequestBody::ApiVersions(_) => {
+        RequestBody::ApiVersions(_) => {
             response_header.tag_buffer = 1; // Hack for header v0
             let body = if request.header.request_api_version > 4 {
                 ApiVersionsResponse::from_error(35)
@@ -70,7 +73,7 @@ async fn handle_request(
             };
             ResponseBody::ApiVersions(body)
         }
-        request::RequestBody::DescribeTopicPartitions(body) => {
+        RequestBody::DescribeTopicPartitions(body) => {
             let mut requested_topics = body
                 .topics
                 .data
@@ -87,6 +90,10 @@ async fn handle_request(
                 data: requested_topics,
             });
             ResponseBody::DescribeTopicPartitions(body)
+        }
+        RequestBody::Fetch(body) => {
+            let body = FetchResponse::from();
+            ResponseBody::Fetch(body)
         }
     };
 

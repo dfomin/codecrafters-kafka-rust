@@ -1,6 +1,7 @@
 use crate::{
     api_versions_response::ApiVersionsResponse,
-    describe_topic_partitions_response::DescribeTopicPartitionsResponse, protocol::Encode,
+    describe_topic_partitions_response::DescribeTopicPartitionsResponse,
+    fetch_response::FetchResponse, protocol::Encode,
 };
 
 pub struct ResponseHeader {
@@ -11,6 +12,7 @@ pub struct ResponseHeader {
 pub enum ResponseBody {
     ApiVersions(ApiVersionsResponse),
     DescribeTopicPartitions(DescribeTopicPartitionsResponse),
+    Fetch(FetchResponse),
 }
 
 pub struct Response {
@@ -30,6 +32,9 @@ impl Encode for Response {
                 body.encode(buf);
             }
             ResponseBody::DescribeTopicPartitions(body) => {
+                body.encode(buf);
+            }
+            ResponseBody::Fetch(body) => {
                 body.encode(buf);
             }
         }

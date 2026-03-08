@@ -2,8 +2,8 @@ use anyhow::Result;
 
 use crate::{
     api_versions_request::ApiVersionsRequest,
-    describe_topic_partitions_request::DescribeTopicPartitionsRequest, kafka_string::KafkaString,
-    protocol::Decode,
+    describe_topic_partitions_request::DescribeTopicPartitionsRequest, fetch_request::FetchRequest,
+    kafka_string::KafkaString, protocol::Decode,
 };
 
 pub struct RequestHeader {
@@ -17,6 +17,7 @@ pub struct RequestHeader {
 pub enum RequestBody {
     ApiVersions(ApiVersionsRequest),
     DescribeTopicPartitions(DescribeTopicPartitionsRequest),
+    Fetch(FetchRequest),
 }
 
 pub struct Request {
@@ -44,6 +45,7 @@ impl Decode for Request {
             75 => {
                 RequestBody::DescribeTopicPartitions(DescribeTopicPartitionsRequest::decode(buf)?)
             }
+            1 => RequestBody::Fetch(FetchRequest::decode(buf)?),
             _ => panic!("Unsupported API"),
         };
 

@@ -1,5 +1,6 @@
-use crate::protocol::Encode;
+use crate::{compact_array::CompactArray, protocol::Encode};
 
+#[derive(Clone)]
 struct ApiKeys {
     api_key: u16,
     min_version: u16,
@@ -7,9 +8,18 @@ struct ApiKeys {
     tag_buffer: u8,
 }
 
+impl Encode for ApiKeys {
+    fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
+        self.api_key.encode(buf);
+        self.min_version.encode(buf);
+        self.max_version.encode(buf);
+        self.tag_buffer.encode(buf);
+    }
+}
+
 pub struct ApiVersionsResponse {
     error_code: u16,
-    api_keys: Vec<ApiKeys>,
+    api_keys: CompactArray<ApiKeys>,
     throttle_time_ms: u32,
     tag_buffer: u8,
 }
@@ -39,7 +49,9 @@ impl ApiVersionsResponse {
 
         Self {
             error_code,
-            api_keys: vec![api_key, describe_topic_partitions, fetch],
+            api_keys: CompactArray {
+                data: vec![api_key, describe_topic_partitions, fetch],
+            },
             throttle_time_ms: 0,
             tag_buffer: 0,
         }
@@ -48,15 +60,9 @@ impl ApiVersionsResponse {
 
 impl Encode for ApiVersionsResponse {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
-        buf.put_u16(self.error_code);
-        buf.put_u8(self.api_keys.len() as u8 + 1);
-        for api_key in &self.api_keys {
-            buf.put_u16(api_key.api_key);
-            buf.put_u16(api_key.min_version);
-            buf.put_u16(api_key.max_version);
-            buf.put_u8(api_key.tag_buffer);
-        }
-        buf.put_u32(self.throttle_time_ms);
-        buf.put_u8(self.tag_buffer);
+        self.error_code.encode(buf);
+        self.api_keys.encode(buf);
+        self.throttle_time_ms.encode(buf);
+        self.tag_buffer.encode(buf);
     }
 }
