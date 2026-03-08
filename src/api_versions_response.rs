@@ -30,9 +30,16 @@ impl ApiVersionsResponse {
             tag_buffer: 0,
         };
 
+        let fetch = ApiKeys {
+            api_key: 1,
+            min_version: 0,
+            max_version: 16,
+            tag_buffer: 0,
+        };
+
         Self {
             error_code,
-            api_keys: vec![api_key, describe_topic_partitions],
+            api_keys: vec![api_key, describe_topic_partitions, fetch],
             throttle_time_ms: 0,
             tag_buffer: 0,
         }
