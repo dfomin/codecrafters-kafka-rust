@@ -5,6 +5,12 @@ pub struct CompactArray<T: Clone> {
     pub data: Vec<T>,
 }
 
+impl<T: Encode + Clone> From<Vec<T>> for CompactArray<T> {
+    fn from(value: Vec<T>) -> Self {
+        Self { data: value }
+    }
+}
+
 impl<T: Encode + Clone> Encode for CompactArray<T> {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
         (self.data.len() as u8 + 1).encode(buf);

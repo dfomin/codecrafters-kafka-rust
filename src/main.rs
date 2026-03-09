@@ -92,7 +92,7 @@ async fn handle_request(
             ResponseBody::DescribeTopicPartitions(body)
         }
         RequestBody::Fetch(body) => {
-            let body = FetchResponse::from();
+            let body = FetchResponse::from(&body.topics);
             ResponseBody::Fetch(body)
         }
     };

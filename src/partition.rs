@@ -18,6 +18,23 @@ pub struct Partition {
     tag_buffer: u8,
 }
 
+impl Partition {
+    pub fn from_error(error_code: u16) -> Self {
+        Self {
+            error_code: error_code,
+            partition_index: 0,
+            leader_id: 0,
+            leader_epoch: 0,
+            replica_nodes: CompactArray { data: Vec::new() },
+            isr_nodes: CompactArray { data: Vec::new() },
+            eligible_leader_replicas: CompactArray { data: Vec::new() },
+            last_known_elr: CompactArray { data: Vec::new() },
+            offline_replicas: CompactArray { data: Vec::new() },
+            tag_buffer: 0,
+        }
+    }
+}
+
 impl Encode for Partition {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
         self.error_code.encode(buf);

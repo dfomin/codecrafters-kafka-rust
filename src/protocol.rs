@@ -45,6 +45,18 @@ impl Decode for u32 {
     }
 }
 
+impl Encode for u64 {
+    fn encode<B: BufMut>(&self, buf: &mut B) {
+        buf.put_u64(*self);
+    }
+}
+
+impl Decode for u64 {
+    fn decode<B: Buf>(buf: &mut B) -> Result<Self> {
+        Ok(buf.get_u64())
+    }
+}
+
 impl Encode for u128 {
     fn encode<B: BufMut>(&self, buf: &mut B) {
         buf.put_u128(*self);

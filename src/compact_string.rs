@@ -5,6 +5,14 @@ pub struct CompactString {
     pub data: String,
 }
 
+impl From<&str> for CompactString {
+    fn from(value: &str) -> Self {
+        Self {
+            data: value.to_string(),
+        }
+    }
+}
+
 impl Encode for CompactString {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
         let bytes = self.data.as_bytes();
