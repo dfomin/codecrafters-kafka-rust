@@ -96,13 +96,20 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
                 .into_iter()
                 .map(|t| {
                     (
-                        t,
-                        if let Some(name) = topics
+                        t.topic_id,
+                        if let Some(topic) = topics
                             .iter()
-                            .find(|x| t == x.topic_id)
-                            .map(|topic| topic.topic_name.data.clone())
+                            .find(|x| t.topic_id == x.topic_id)
+                            .map(|topic| topic)
                         {
-                            read_messages(&name, 0).ok()
+                            let mut batch = vec![];
+                            for partition_id in t.partition_id {
+                                batch.extend_from_slice(
+                                    &read_messages(&topic.topic_name.data, partition_id)
+                                        .unwrap_or_default(),
+                                );
+                            }
+                            Some(batch)
                         } else {
                             None
                         },
