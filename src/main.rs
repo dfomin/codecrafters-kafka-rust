@@ -24,6 +24,7 @@ use crate::{
 pub mod api_versions_request;
 pub mod api_versions_response;
 pub mod compact_array;
+pub mod compact_record;
 pub mod compact_string;
 pub mod describe_topic_partitions_request;
 pub mod describe_topic_partitions_response;
@@ -90,12 +91,25 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
             ResponseBody::DescribeTopicPartitions(body)
         }
         RequestBody::Fetch(body) => {
-            let topics = body
+            let data = body
                 .topics
                 .into_iter()
-                .map(|t| (t, topics.iter().find(|x| t == x.topic_id).cloned()))
+                .map(|t| {
+                    (
+                        t,
+                        if let Some(name) = topics
+                            .iter()
+                            .find(|x| t == x.topic_id)
+                            .map(|topic| topic.topic_name.data.clone())
+                        {
+                            read_messages(&name, 0).ok()
+                        } else {
+                            None
+                        },
+                    )
+                })
                 .collect::<Vec<_>>();
-            let body = FetchResponse::from(&topics);
+            let body = FetchResponse::from(&data);
             ResponseBody::Fetch(body)
         }
     };
@@ -158,6 +172,14 @@ fn read_metadata(path: &str) -> Result<Vec<Topic>> {
         topics.push(topic);
     }
     Ok(topics)
+}
+
+fn read_messages(topic_name: &str, partition_index: u32) -> Result<Vec<u8>> {
+    let data = fs::read(format!(
+        "/tmp/kraft-combined-logs/{}-{}/00000000000000000000.log",
+        topic_name, partition_index
+    ))?;
+    Ok(data)
 }
 
 #[tokio::main]
