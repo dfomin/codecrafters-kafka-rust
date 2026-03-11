@@ -1,4 +1,4 @@
-use crate::{compact_array::CompactArray, protocol::Encode};
+use crate::{compact_array::CompactArray, protocol::Encode, topic::Topic};
 
 #[derive(Clone)]
 pub struct FetchResponsePartition {
@@ -51,14 +51,14 @@ pub struct FetchResponse {
 }
 
 impl FetchResponse {
-    pub fn from(topic_ids: &[u128]) -> Self {
+    pub fn from(topic_ids: &[(u128, Option<Topic>)]) -> Self {
         let topics: Vec<FetchResponseTopic> = topic_ids
             .into_iter()
-            .map(|&topic_id| FetchResponseTopic {
-                topic_id: topic_id,
+            .map(|(topic_id, topic)| FetchResponseTopic {
+                topic_id: *topic_id,
                 partitions: vec![FetchResponsePartition {
                     partition_index: 0,
-                    error_code: 100,
+                    error_code: if topic.is_some() { 0 } else { 100 },
                     high_watermark: 0,
                     last_stable_offset: 0,
                     log_start_offset: 0,

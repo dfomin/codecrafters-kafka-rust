@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs, io::ErrorKind, sync::Arc};
+use std::{fs, io::ErrorKind, sync::Arc};
 
 use anyhow::Result;
 use bytes::{Buf, Bytes, BytesMut};
@@ -38,10 +38,7 @@ pub mod response;
 pub mod topic;
 pub mod varint;
 
-async fn handle_request(
-    stream: &mut TcpStream,
-    topics: Arc<HashMap<String, Topic>>,
-) -> Result<bool> {
+async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Result<bool> {
     let mut size_buf = [0u8; 4];
     match stream.read_exact(&mut size_buf).await {
         Ok(_) => (),
@@ -80,7 +77,8 @@ async fn handle_request(
                 .into_iter()
                 .map(|name| {
                     topics
-                        .get(&name.data)
+                        .iter()
+                        .find(|t| t.topic_name.data == name.data)
                         .cloned()
                         .unwrap_or_else(|| Topic::from_name(name))
                 })
@@ -92,7 +90,12 @@ async fn handle_request(
             ResponseBody::DescribeTopicPartitions(body)
         }
         RequestBody::Fetch(body) => {
-            let body = FetchResponse::from(&body.topics);
+            let topics = body
+                .topics
+                .into_iter()
+                .map(|t| (t, topics.iter().find(|x| t == x.topic_id).cloned()))
+                .collect::<Vec<_>>();
+            let body = FetchResponse::from(&topics);
             ResponseBody::Fetch(body)
         }
     };
@@ -113,10 +116,7 @@ async fn handle_request(
     Ok(false)
 }
 
-async fn handle_connection(
-    mut stream: TcpStream,
-    topics: Arc<HashMap<String, Topic>>,
-) -> Result<()> {
+async fn handle_connection(mut stream: TcpStream, topics: Arc<Vec<Topic>>) -> Result<()> {
     let mut close_connection = false;
     while !close_connection {
         let topics = Arc::clone(&topics);
@@ -125,14 +125,14 @@ async fn handle_connection(
     Ok(())
 }
 
-fn read_metadata(path: &str) -> Result<HashMap<String, Topic>> {
+fn read_metadata(path: &str) -> Result<Vec<Topic>> {
     let data = fs::read(path)?;
     let mut buf = Bytes::from(data);
     _ = buf.get_u64();
     let first_batch_length = buf.get_u32() as usize;
     buf.advance(first_batch_length);
 
-    let mut topics = HashMap::new();
+    let mut topics = Vec::new();
     while buf.remaining() > 0 {
         buf.advance(8 + 4 + 4 + 1 + 4 + 2 + 4 + 8 + 8 + 8 + 2 + 4);
         let records_length = u32::decode(&mut buf)? as usize;
@@ -155,7 +155,7 @@ fn read_metadata(path: &str) -> Result<HashMap<String, Topic>> {
             topic.partitions.data.push(partition);
             Varint::decode(&mut buf)?;
         }
-        topics.insert(topic.topic_name.data.clone(), topic);
+        topics.push(topic);
     }
     Ok(topics)
 }
