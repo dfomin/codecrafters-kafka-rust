@@ -1,7 +1,7 @@
-use std::{fs, io::ErrorKind, sync::Arc};
+use std::{io::ErrorKind, sync::Arc};
 
 use anyhow::Result;
-use bytes::{Buf, Bytes, BytesMut};
+use bytes::BytesMut;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::{TcpListener, TcpStream},
@@ -10,15 +10,13 @@ use tokio::{
 use crate::{
     api_versions_response::ApiVersionsResponse,
     compact_array::CompactArray,
-    compact_string::CompactString,
     describe_topic_partitions_response::DescribeTopicPartitionsResponse,
     fetch_response::FetchResponse,
-    partition::Partition,
+    log_files::{read_messages, read_metadata},
     protocol::{Decode, Encode},
     request::{Request, RequestBody},
     response::{Response, ResponseBody, ResponseHeader},
     topic::Topic,
-    varint::Varint,
 };
 
 pub mod api_versions_request;
@@ -31,7 +29,7 @@ pub mod describe_topic_partitions_response;
 pub mod fetch_request;
 pub mod fetch_response;
 pub mod kafka_string;
-pub mod metadata_record_value;
+pub mod log_files;
 pub mod partition;
 pub mod protocol;
 pub mod request;
@@ -144,49 +142,6 @@ async fn handle_connection(mut stream: TcpStream, topics: Arc<Vec<Topic>>) -> Re
         close_connection = handle_request(&mut stream, topics).await?;
     }
     Ok(())
-}
-
-fn read_metadata(path: &str) -> Result<Vec<Topic>> {
-    let data = fs::read(path)?;
-    let mut buf = Bytes::from(data);
-    _ = buf.get_u64();
-    let first_batch_length = buf.get_u32() as usize;
-    buf.advance(first_batch_length);
-
-    let mut topics = Vec::new();
-    while buf.remaining() > 0 {
-        buf.advance(8 + 4 + 4 + 1 + 4 + 2 + 4 + 8 + 8 + 8 + 2 + 4);
-        let records_length = u32::decode(&mut buf)? as usize;
-        Varint::decode(&mut buf)?;
-        u8::decode(&mut buf)?;
-        Varint::decode(&mut buf)?;
-        Varint::decode(&mut buf)?;
-        CompactString::decode(&mut buf)?;
-        Varint::decode(&mut buf)?;
-        let mut topic = Topic::decode(&mut buf)?;
-        Varint::decode(&mut buf)?;
-        for _ in 1..records_length {
-            Varint::decode(&mut buf)?;
-            u8::decode(&mut buf)?;
-            Varint::decode(&mut buf)?;
-            Varint::decode(&mut buf)?;
-            CompactString::decode(&mut buf)?;
-            Varint::decode(&mut buf)?;
-            let partition = Partition::decode(&mut buf)?;
-            topic.partitions.data.push(partition);
-            Varint::decode(&mut buf)?;
-        }
-        topics.push(topic);
-    }
-    Ok(topics)
-}
-
-fn read_messages(topic_name: &str, partition_index: u32) -> Result<Vec<u8>> {
-    let data = fs::read(format!(
-        "/tmp/kraft-combined-logs/{}-{}/00000000000000000000.log",
-        topic_name, partition_index
-    ))?;
-    Ok(data)
 }
 
 #[tokio::main]

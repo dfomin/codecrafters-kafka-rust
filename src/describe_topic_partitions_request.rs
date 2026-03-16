@@ -3,17 +3,13 @@ use crate::{compact_array::CompactArray, compact_string::CompactString, protocol
 #[derive(Clone)]
 struct RequestPayload {
     topic_name: CompactString,
-    tag_buffer: u8,
 }
 
 impl Decode for RequestPayload {
     fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
         let topic_name = CompactString::decode(buf)?;
-        let tag_buffer = u8::decode(buf)?;
-        Ok(Self {
-            topic_name,
-            tag_buffer,
-        })
+        let _tag_buffer = u8::decode(buf)?;
+        Ok(Self { topic_name })
     }
 }
 

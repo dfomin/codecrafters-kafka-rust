@@ -56,7 +56,7 @@ impl Decode for Partition {
         u8::decode(buf)?;
         u8::decode(buf)?;
         let partition_index = u32::decode(buf)?;
-        let topic_id = u128::decode(buf)?;
+        let _topic_id = u128::decode(buf)?;
         CompactArray::<u32>::decode(buf)?;
         CompactArray::<u32>::decode(buf)?;
         Varint::decode(buf)?;
