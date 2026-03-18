@@ -1,4 +1,7 @@
-use crate::protocol::{Decode, Encode};
+use crate::{
+    protocol::{Decode, Encode},
+    varint::Varint,
+};
 
 #[derive(Clone)]
 pub struct CompactString {
@@ -16,14 +19,17 @@ impl From<&str> for CompactString {
 impl Encode for CompactString {
     fn encode<B: bytes::BufMut>(&self, buf: &mut B) {
         let bytes = self.data.as_bytes();
-        (bytes.len() as u8 + 1).encode(buf);
+        let length = Varint {
+            value: (bytes.len() as i64 + 1),
+        };
+        length.encode(buf);
         buf.put_slice(bytes);
     }
 }
 
 impl Decode for CompactString {
     fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
-        let mut size = u8::decode(buf)? as usize;
+        let mut size = Varint::decode(buf)?.value as usize;
         if size < 2 {
             return Ok(Self {
                 data: String::new(),
