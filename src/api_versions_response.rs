@@ -47,10 +47,17 @@ impl ApiVersionsResponse {
             tag_buffer: 0,
         };
 
+        let produce = ApiKeys {
+            api_key: 0,
+            min_version: 0,
+            max_version: 11,
+            tag_buffer: 0,
+        };
+
         Self {
             error_code,
             api_keys: CompactArray {
-                data: vec![api_key, describe_topic_partitions, fetch],
+                data: vec![api_key, describe_topic_partitions, fetch, produce],
             },
             throttle_time_ms: 0,
             tag_buffer: 0,
