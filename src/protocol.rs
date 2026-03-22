@@ -80,3 +80,27 @@ impl Decode for i8 {
         Ok(buf.get_i8())
     }
 }
+
+impl Encode for i32 {
+    fn encode<B: BufMut>(&self, buf: &mut B) {
+        buf.put_i32(*self);
+    }
+}
+
+impl Decode for i32 {
+    fn decode<B: Buf>(buf: &mut B) -> Result<Self> {
+        Ok(buf.get_i32())
+    }
+}
+
+impl Encode for i64 {
+    fn encode<B: BufMut>(&self, buf: &mut B) {
+        buf.put_i64(*self);
+    }
+}
+
+impl Decode for i64 {
+    fn decode<B: Buf>(buf: &mut B) -> Result<Self> {
+        Ok(buf.get_i64())
+    }
+}

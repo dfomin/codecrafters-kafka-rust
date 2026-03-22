@@ -13,6 +13,7 @@ use crate::{
     describe_topic_partitions_response::DescribeTopicPartitionsResponse,
     fetch_response::FetchResponse,
     log_files::{read_messages, read_metadata},
+    produce_response::ProduceResponse,
     protocol::{Decode, Encode},
     request::{Request, RequestBody},
     response::{Response, ResponseBody, ResponseHeader},
@@ -31,6 +32,8 @@ pub mod fetch_response;
 pub mod kafka_string;
 pub mod log_files;
 pub mod partition;
+pub mod produce_request;
+pub mod produce_response;
 pub mod protocol;
 pub mod request;
 pub mod response;
@@ -116,6 +119,9 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
                 .collect::<Vec<_>>();
             let body = FetchResponse::from(&data);
             ResponseBody::Fetch(body)
+        }
+        RequestBody::Produce(body) => {
+            ResponseBody::Produce(ProduceResponse::from(&body.topics.data))
         }
     };
 
