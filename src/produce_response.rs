@@ -20,9 +20,9 @@ impl ProducePartitionResponse {
         Self {
             partition_index,
             error_code,
-            base_offset: -1,
+            base_offset: if error_code == 0 { 0 } else { -1 },
             log_append_time: -1,
-            log_start_offset: -1,
+            log_start_offset: if error_code == 0 { 0 } else { -1 },
             record_error: CompactArray { data: Vec::new() },
             error_message: 0,
             tag_buffer: 0,
@@ -65,17 +65,22 @@ pub struct ProduceResponse {
 }
 
 impl ProduceResponse {
-    pub fn from(topics: &[ProduceTopicRequest]) -> Self {
+    pub fn from(topics: &[(ProduceTopicRequest, bool)]) -> Self {
         let topics = topics
             .iter()
-            .map(|topic| ProduceTopicResponse {
+            .map(|(topic, correct)| ProduceTopicResponse {
                 topic_name: topic.name.clone(),
                 partitions: CompactArray {
                     data: topic
                         .partitions
                         .data
                         .iter()
-                        .map(|p| ProducePartitionResponse::from(p.partition_index, 3))
+                        .map(|p| {
+                            ProducePartitionResponse::from(
+                                p.partition_index,
+                                if *correct { 0 } else { 3 },
+                            )
+                        })
                         .collect(),
                 },
                 tag_buffer: 0,

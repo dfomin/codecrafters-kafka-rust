@@ -6,16 +6,16 @@ use crate::{
 
 #[derive(Clone)]
 pub struct Partition {
-    error_code: u16,
-    partition_index: u32,
-    leader_id: u32,
-    leader_epoch: u32,
-    replica_nodes: CompactArray<u8>,
-    isr_nodes: CompactArray<u8>,
-    eligible_leader_replicas: CompactArray<u8>,
-    last_known_elr: CompactArray<u8>,
-    offline_replicas: CompactArray<u8>,
-    tag_buffer: u8,
+    pub error_code: u16,
+    pub partition_index: u32,
+    pub leader_id: u32,
+    pub leader_epoch: u32,
+    pub replica_nodes: CompactArray<u8>,
+    pub isr_nodes: CompactArray<u8>,
+    pub eligible_leader_replicas: CompactArray<u8>,
+    pub last_known_elr: CompactArray<u8>,
+    pub offline_replicas: CompactArray<u8>,
+    pub tag_buffer: u8,
 }
 
 impl Partition {

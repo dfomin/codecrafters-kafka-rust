@@ -13,6 +13,7 @@ use crate::{
     describe_topic_partitions_response::DescribeTopicPartitionsResponse,
     fetch_response::FetchResponse,
     log_files::{read_messages, read_metadata},
+    produce_request::ProduceTopicRequest,
     produce_response::ProduceResponse,
     protocol::{Decode, Encode},
     request::{Request, RequestBody},
@@ -120,9 +121,19 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
             let body = FetchResponse::from(&data);
             ResponseBody::Fetch(body)
         }
-        RequestBody::Produce(body) => {
-            ResponseBody::Produce(ProduceResponse::from(&body.topics.data))
-        }
+        RequestBody::Produce(body) => ResponseBody::Produce(ProduceResponse::from(
+            &body
+                .topics
+                .data
+                .iter()
+                .map(|topic| {
+                    (
+                        topic.clone(),
+                        check_topic_exist(&topic, Arc::clone(&topics)),
+                    )
+                })
+                .collect::<Vec<_>>(),
+        )),
     };
 
     let response = Response {
@@ -139,6 +150,25 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
     stream.write_all(&buf).await?;
 
     Ok(false)
+}
+
+fn check_topic_exist(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> bool {
+    if let Some(stored_topic) = topics.iter().find(|t| t.topic_name.data == topic.name.data) {
+        for partition in &topic.partitions.data {
+            if stored_topic
+                .partitions
+                .data
+                .iter()
+                .find(|p| p.partition_index == partition.partition_index)
+                .is_none()
+            {
+                return false;
+            }
+        }
+        true
+    } else {
+        false
+    }
 }
 
 async fn handle_connection(mut stream: TcpStream, topics: Arc<Vec<Topic>>) -> Result<()> {
