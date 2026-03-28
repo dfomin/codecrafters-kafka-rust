@@ -65,7 +65,7 @@ pub struct ProduceResponse {
 }
 
 impl ProduceResponse {
-    pub fn from(topics: &[(ProduceTopicRequest, bool)]) -> Self {
+    pub fn from(topics: &[(ProduceTopicRequest, Vec<bool>)]) -> Self {
         let topics = topics
             .iter()
             .map(|(topic, correct)| ProduceTopicResponse {
@@ -75,10 +75,11 @@ impl ProduceResponse {
                         .partitions
                         .data
                         .iter()
-                        .map(|p| {
+                        .zip(correct)
+                        .map(|(p, cor)| {
                             ProducePartitionResponse::from(
                                 p.partition_index,
-                                if *correct { 0 } else { 3 },
+                                if *cor { 0 } else { 3 },
                             )
                         })
                         .collect(),

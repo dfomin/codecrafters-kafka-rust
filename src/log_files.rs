@@ -1,5 +1,5 @@
 use std::{
-    fs::{self, File, OpenOptions, create_dir_all},
+    fs::{self, OpenOptions, create_dir_all},
     io::Write,
     path::Path,
 };

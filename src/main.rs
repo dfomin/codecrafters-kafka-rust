@@ -148,11 +148,9 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
     Ok(false)
 }
 
-fn produce_topic(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> bool {
+fn produce_topic(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> Vec<bool> {
     if let Some(stored_topic) = topics.iter().find(|t| t.topic_name.data == topic.name.data) {
-        if topic.partitions.data.len() != 1 {
-            return false;
-        }
+        let mut result = vec![];
         for partition in &topic.partitions.data {
             if stored_topic
                 .partitions
@@ -161,20 +159,20 @@ fn produce_topic(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> bool {
                 .find(|p| p.partition_index == partition.partition_index)
                 .is_none()
             {
-                return false;
+                result.push(false);
+                continue;
             }
+            write_messages(
+                &topic.name.data,
+                partition.partition_index,
+                &partition.record_batch,
+            )
+            .unwrap();
+            result.push(true);
         }
-        let partition = &topic.partitions.data[0];
-        if let Err(error) = write_messages(
-            &topic.name.data,
-            partition.partition_index,
-            &partition.record_batch,
-        ) {
-            println!("{:?}", error);
-        }
-        true
+        result
     } else {
-        false
+        vec![false]
     }
 }
 
