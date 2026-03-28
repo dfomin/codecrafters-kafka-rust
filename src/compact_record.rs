@@ -1,4 +1,7 @@
-use crate::{protocol::Encode, varint::Varint};
+use crate::{
+    protocol::{Decode, Encode},
+    varint::Varint,
+};
 
 #[derive(Clone)]
 pub struct CompactRecord {
@@ -12,5 +15,14 @@ impl Encode for CompactRecord {
         }
         .encode(buf);
         buf.put_slice(&self.data);
+    }
+}
+
+impl Decode for CompactRecord {
+    fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
+        let size = Varint::decode(buf)?;
+        let mut data = vec![0; size.value as usize - 1];
+        buf.copy_to_slice(&mut data);
+        Ok(Self { data })
     }
 }

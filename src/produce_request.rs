@@ -1,20 +1,24 @@
-use crate::{compact_array::CompactArray, compact_string::CompactString, protocol::Decode};
+use crate::{
+    compact_array::CompactArray, compact_string::CompactString, protocol::Decode,
+    record_batch::RecordBatch, varint::Varint,
+};
 
 #[derive(Clone)]
 pub struct ProducePartitionRequest {
     pub partition_index: u32,
-    pub records: CompactArray<u8>,
+    pub record_batch: RecordBatch,
     pub tag_buffer: u8,
 }
 
 impl Decode for ProducePartitionRequest {
     fn decode<B: bytes::Buf>(buf: &mut B) -> anyhow::Result<Self> {
         let partition_index = u32::decode(buf)?;
-        let records = CompactArray::decode(buf)?;
+        Varint::decode(buf)?;
+        let record_batch = RecordBatch::decode(buf)?;
         let tag_buffer = u8::decode(buf)?;
         Ok(Self {
             partition_index,
-            records,
+            record_batch,
             tag_buffer,
         })
     }

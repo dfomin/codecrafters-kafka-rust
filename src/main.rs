@@ -12,7 +12,7 @@ use crate::{
     compact_array::CompactArray,
     describe_topic_partitions_response::DescribeTopicPartitionsResponse,
     fetch_response::FetchResponse,
-    log_files::{read_messages, read_metadata},
+    log_files::{read_messages, read_metadata, write_messages},
     produce_request::ProduceTopicRequest,
     produce_response::ProduceResponse,
     protocol::{Decode, Encode},
@@ -36,6 +36,7 @@ pub mod partition;
 pub mod produce_request;
 pub mod produce_response;
 pub mod protocol;
+pub mod record_batch;
 pub mod request;
 pub mod response;
 pub mod topic;
@@ -126,12 +127,7 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
                 .topics
                 .data
                 .iter()
-                .map(|topic| {
-                    (
-                        topic.clone(),
-                        check_topic_exist(&topic, Arc::clone(&topics)),
-                    )
-                })
+                .map(|topic| (topic.clone(), produce_topic(&topic, Arc::clone(&topics))))
                 .collect::<Vec<_>>(),
         )),
     };
@@ -152,8 +148,11 @@ async fn handle_request(stream: &mut TcpStream, topics: Arc<Vec<Topic>>) -> Resu
     Ok(false)
 }
 
-fn check_topic_exist(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> bool {
+fn produce_topic(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> bool {
     if let Some(stored_topic) = topics.iter().find(|t| t.topic_name.data == topic.name.data) {
+        if topic.partitions.data.len() != 1 {
+            return false;
+        }
         for partition in &topic.partitions.data {
             if stored_topic
                 .partitions
@@ -164,6 +163,14 @@ fn check_topic_exist(topic: &ProduceTopicRequest, topics: Arc<Vec<Topic>>) -> bo
             {
                 return false;
             }
+        }
+        let partition = &topic.partitions.data[0];
+        if let Err(error) = write_messages(
+            &topic.name.data,
+            partition.partition_index,
+            &partition.record_batch,
+        ) {
+            println!("{:?}", error);
         }
         true
     } else {
